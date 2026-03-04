@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+storage/
+*.log
+.env
+guardian_output.json

@@ -1,0 +1,15 @@
+{
+  "job": "demo-pipeline",
+  "build_number": "4",
+  "build_url": "http://localhost/build/4",
+  "branch": "feature/demo",
+  "commit": "aaa0004",
+  "result": "FAILURE",
+  "timestamp": "2026-03-02T13:20:00+05:30",
+  "stages": {
+    "checkout": "SUCCESS",
+    "maven_test": "FAILURE",
+    "docker_build": "SKIPPED",
+    "eks_deploy": "SKIPPED"
+  }
+}
