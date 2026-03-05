@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>CI/CD Guardian</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; }
+    h1 { margin-bottom: 6px; }
+    .muted { color: #666; margin-top: 0; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    label { display:block; margin: 10px 0 4px; font-weight: 600; }
+    input[type=file] { width: 100%; }
+    button { padding: 10px 14px; border: 0; background: #2563eb; color: #fff; border-radius: 8px; cursor: pointer; }
+    button:disabled { background: #93c5fd; cursor: not-allowed; }
+    pre { background: #0b1020; color: #e5e7eb; padding: 12px; border-radius: 10px; overflow:auto; max-height: 420px; }
+    .row { display:flex; gap:16px; flex-wrap: wrap; }
+    .col { flex: 1 1 320px; }
+    .links a { margin-right: 12px; }
+    .status { font-weight: 600; }
+    .ok { color: #16a34a; }
+    .bad { color: #dc2626; }
+  </style>
+</head>
+
+<body>
+  <h1>CI/CD Guardian</h1>
+  <p class="muted">Upload pipeline metadata + logs → get category, evidence, actions, flaky insights & K8s risk checks.</p>
+
+  <div class="card">
+    <div class="row">
+      <div class="col">
+        <h3>1) Upload Inputs</h3>
+        <form id="f">
+          <label>build_meta.json (required)</label>
+          <input type="file" name="meta" id="meta" required />
+
+          <label>maven.log (optional)</label>
+          <input type="file" name="maven_log" id="maven_log" />
+
+          <label>deploy.log (optional)</label>
+          <input type="file" name="deploy_log" id="deploy_log" />
+
+          <label>docker.log (optional)</label>
+          <input type="file" name="docker_log" id="docker_log" />
+
+          <label>K8s manifest YAML (optional risk scan)</label>
+          <input type="file" name="k8s_manifest" id="k8s_manifest" />
+
+          <div style="margin-top:12px;">
+            <button id="btn" type="submit">Analyze</button>
+            <span id="msg" class="status" style="margin-left:10px;"></span>
+          </div>
+        </form>
+      </div>
+
+      <div class="col">
+        <h3>2) Output</h3>
+        <div class="links" id="links"></div>
+        <pre id="out">{}</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Quick Demo (Optional)</h3>
+    <p class="muted">You can also run: <code>./scripts/demo_run.sh --reset</code> in terminal.</p>
+  </div>
+
+<script>
+  const form = document.getElementById('f');
+  const out = document.getElementById('out');
+  const btn = document.getElementById('btn');
+  const msg = document.getElementById('msg');
+  const links = document.getElementById('links');
+
+  function setStatus(text, ok=true) {
+    msg.textContent = text;
+    msg.className = "status " + (ok ? "ok" : "bad");
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    links.innerHTML = "";
+    setStatus("Analyzing...", true);
+    btn.disabled = true;
+
+    try {
+      const fd = new FormData(form);
+      const res = await fetch('/analyze', { method: 'POST', body: fd });
+
+      if (!res.ok) {
+        const t = await res.text();
+        throw new Error("HTTP " + res.status + " → " + t);
+      }
+
+      const data = await res.json();
+      out.textContent = JSON.stringify(data, null, 2);
+
+      // If we have a run_id saved, show download links
+      const runId = data?.insights?.run_id;
+      if (runId) {
+        links.innerHTML =
+          `<b>Saved Run:</b> <code>${runId}</code><br/>` +
+          `<a href="/results/${encodeURIComponent(runId)}/report" target="_blank">Download report.md</a>` +
+          `<a href="/results/${encodeURIComponent(runId)}/analysis" target="_blank">Download analysis.json</a>`;
+      }
+      setStatus("Done ✅", true);
+
+    } catch (err) {
+      out.textContent = String(err);
+      setStatus("Failed ❌", false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+
+</body>
+</html>
